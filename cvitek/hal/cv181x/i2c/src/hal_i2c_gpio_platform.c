@@ -6,38 +6,59 @@
 #include "task.h"
 #include "mmio.h"
 #include <stdio.h>
-#define GPIOA_DR 0x03020000UL
-#define GPIOA_DDR 0x03020004UL
-#define GPIOA_EXT 0x03020050UL
-#define SPK_EN_IOBLK 0x03001908UL
-#define EMMC_DAT3_IOBLK 0x03001924UL
-#define PAD_PU (1U<<2)
-#define PAD_PD (1U<<3)
+
+/*
+GPIO0 = GPIOA, GPIO1 = GPIOB, GPIO2 = GPIOC, GPIO3 = GPIOD
+GPIO0 Base Address: 0x03020000
+*/ 
+#define GPIOA_DR 0x03020000UL     // Data Register
+#define GPIOA_DDR 0x03020004UL    // Data Direction Register
+#define GPIOA_EXT 0x03020050UL    // External Port Register
+
+#define SPK_EN_IOBLK 0x03001908UL    // IO Config register for SPK_EN (A15)
+#define EMMC_DAT3_IOBLK 0x03001924UL // IO Config register for EMMC_DAT3 (A27)
+
+#define PAD_PU (1U<<2)  // Pull-up enable
+#define PAD_PD (1U<<3)  // Pull-down enable
 #define MASK ((1U<<15)|(1U<<27))
+#define I2C5_SCL_PIN 15
+#define I2C5_SDA_PIN 27
+
+
+
+
 static uint32_t tick_hz;
 static bool claimed;
-static uint64_t ticks(void) { uint64_t t; __asm__ volatile("rdtime %0":"=r"(t)); return t; }
-static uint64_t time_us(void *p)
-{
-    (void)p; uint64_t t=ticks();
+
+static uint64_t ticks(void) { 
+    uint64_t t; __asm__ volatile("rdtime %0":"=r"(t)); return t; 
+}
+
+static uint64_t time_us(void *p){
+    (void)p; 
+    uint64_t t=ticks();
     return (t/tick_hz)*1000000ULL+(t%tick_hz)*1000000ULL/tick_hz;
 }
-static void delay_us(void *p,uint32_t us)
-{
-    uint64_t begin=time_us(p); while(time_us(p)-begin<us) { __asm__ volatile("nop"); }
+
+static void delay_us(void *p,uint32_t us){
+    uint64_t begin=time_us(p); 
+    while(time_us(p)-begin<us) { __asm__ volatile("nop"); }
 }
-static void drive(void *p,bool scl,bool low)
-{
-    (void)p; uint32_t bit=1U<<(scl?15:27);
+
+// Open-drain giả lập bằng DDR: low=true kéo thấp, false nhả (Hi-Z).
+static void drive(void *p, bool scl, bool low){
+    (void)p; 
+    uint32_t bit=1U<<(scl?I2C5_SCL_PIN:I2C5_SDA_PIN);
     taskENTER_CRITICAL();
     uint32_t d=mmio_read_32(GPIOA_DDR);
     mmio_write_32(GPIOA_DDR,low ? d|bit : d&~bit);
     taskEXIT_CRITICAL();
 }
-static bool sample(void *p,bool scl)
-{ (void)p; return (mmio_read_32(GPIOA_EXT)&(1U<<(scl?15:27)))!=0; }
-bb_status_t bb_gpio_platform_init(bb_io_t *io,uint32_t hz,bool owned)
-{
+static bool sample(void *p,bool scl){
+    (void)p; 
+    return (mmio_read_32(GPIOA_EXT)&(1U<<(scl?I2C5_SCL_PIN:I2C5_SDA_PIN)))!=0; 
+}
+bb_status_t bb_gpio_platform_init(bb_io_t *io,uint32_t hz,bool owned){
     if(!io||!hz)return BB_INVALID;
     if(!owned||claimed)return BB_NOT_READY;
     tick_hz=hz;
@@ -67,6 +88,7 @@ bb_status_t bb_gpio_platform_init(bb_io_t *io,uint32_t hz,bool owned)
         return BB_NOT_READY;
     }
     claimed=true;
+
     *io=(bb_io_t){.drive=drive,.sample=sample,.now_us=time_us,.delay_us=delay_us};
     return BB_OK;
 }

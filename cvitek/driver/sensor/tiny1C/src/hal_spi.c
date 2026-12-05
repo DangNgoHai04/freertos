@@ -181,6 +181,32 @@ int hal_spi_transfer_frame(const void *tx_buf, void *rx_buf, size_t len,
     if (!s_spi0_inited) {
         return -1;
     }
+    if ((tx_buf == NULL) && (rx_buf != NULL) && (len > 64U) && (dummy_fill == 0x0055U)) {
+        /*
+         * Giao thức VoSPI "Read a Continued Frame" (giống SDK gốc):
+         * Chỉ byte đầu tiên gửi opcode 0x55, các byte còn lại giữ MOSI = 0x00
+         * để tránh dao động xung vuông 01010101 gây xuyên nhiễu lên MISO/SCK,
+         * đồng thời giữ cả 2 phân đoạn căn chỉnh 64-byte cho DMA/D-Cache và giữ CS LOW liên tục.
+         */
+        static const uint8_t s_vospi_cont_head[64] __attribute__((aligned(64))) = { 0x55U };
+        spi_segment_t segs[2];
+        segs[0].tx = s_vospi_cont_head;
+        segs[0].rx = rx_buf;
+        segs[0].frames = 64U;
+        segs[0].fill_word = 0x0000U;
+        segs[0].delay_us = 0U;
+        segs[0].cs_change = false;
+
+        segs[1].tx = NULL;
+        segs[1].rx = (uint8_t *)rx_buf + 64U;
+        segs[1].frames = len - 64U;
+        segs[1].fill_word = 0x0000U;
+        segs[1].delay_us = 0U;
+        segs[1].cs_change = false;
+
+        spi_status_t st = spi_transfer(&s_tiny1c_spi_dev, segs, 2U, timeout_ms);
+        return (st == SPI_OK) ? 0 : (int)st;
+    }
     spi_status_t st = spi_transfer_one(&s_tiny1c_spi_dev,
                                        tx_buf,
                                        rx_buf,

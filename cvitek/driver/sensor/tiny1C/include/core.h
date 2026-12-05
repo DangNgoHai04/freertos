@@ -69,6 +69,10 @@ ir_error_t core_start(camera_mode_t mode, uint8_t fps);
 ir_error_t core_stop(void);
 camera_mode_t core_get_mode(void);
 ir_error_t trigger_shutter(void);
+ir_error_t core_shutter_manual_switch(enum shutter_manual_types manual_type);
+ir_error_t core_shutter_sta_get(uint8_t *shutter_en_sta, uint8_t *shutter_sta);
+ir_error_t core_shutter_sta_set(enum shutter_sta_types sta_type);
+ir_error_t core_cur_vtemp_get(uint16_t *cur_vtemp);
 ir_error_t core_set_auto_shutter_param(enum prop_auto_shutter_params param, uint16_t value);
 ir_error_t core_get_auto_shutter_param(enum prop_auto_shutter_params param, uint16_t *value);
 ir_error_t core_set_fall_protection(bool enable, uint16_t high_gain_thr, uint16_t low_gain_thr);
@@ -78,6 +82,7 @@ ir_error_t core_set_fall_protection(bool enable, uint16_t high_gain_thr, uint16_
  * ========================================================================= */
 ir_error_t query_extremes(extremes_t *extremes);
 ir_error_t query_point_temp(uint16_t x, uint16_t y, float *temp_celsius);
+ir_error_t core_query_point_temp_raw(uint16_t x, uint16_t y, uint16_t *raw_tpd_16k);
 ir_error_t query_line_temp(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, region_temp_t *out_info);
 ir_error_t query_rect_temp(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, region_temp_t *out_info);
 

@@ -27,11 +27,43 @@
 #define THERMAL_IP 7U
 
 /* Tập mã lệnh Mailbox điều khiển Camera nhiệt qua hàng đợi E_QUEUE_CAMERA */
-#define THERMAL_START   0x40U /* Khởi tạo T3 (I2C5 + SPI0) và bật luồng Preview (MODE_IMAGE/TEMP/DUAL) */
-#define THERMAL_CAPTURE 0x41U /* Thu 1 khung hình hoàn chỉnh từ cảm biến qua VoSPI SPI0 */
-#define THERMAL_STOP    0x42U /* Dừng luồng Preview trên cảm biến */
-#define THERMAL_FFC     0x43U /* Kích hoạt hiệu chuẩn màn trập FFC (OOC B-Update) */
-#define THERMAL_INFO    0x44U /* Truy vấn trạng thái khởi tạo thiết bị Tiny1C */
+#define THERMAL_START        0x40U /* Khởi tạo T3 (I2C5 + SPI0) và bật luồng Preview (MODE_IMAGE/TEMP/DUAL) */
+#define THERMAL_CAPTURE      0x41U /* Thu 1 khung hình hoàn chỉnh từ cảm biến qua VoSPI SPI0 */
+#define THERMAL_STOP         0x42U /* Dừng luồng Preview trên cảm biến */
+#define THERMAL_FFC          0x43U /* Kích hoạt hiệu chuẩn màn trập FFC (OOC B-Update) */
+#define THERMAL_INFO         0x44U /* Truy vấn trạng thái khởi tạo thiết bị Tiny1C */
+#define THERMAL_SHUTTER_PROP 0x45U /* Đọc/Ghi tham số màn trập tự động & chống rơi (prop_auto_shutter_params) */
+#define THERMAL_TPD_PROP     0x46U /* Đọc/Ghi tham số môi trường & Gain TPD (prop_tpd_params) */
+#define THERMAL_CAL_CMD      0x47U /* Thực thi lệnh hiệu chuẩn / màn trập thủ công / RMCOVER / DPC / Flash */
+
+/* Bit mã hóa tham số cho THERMAL_SHUTTER_PROP và THERMAL_TPD_PROP:
+ *   - bit 31     : 0 = GET, 1 = SET (THERMAL_PARAM_WRITE_BIT)
+ *   - bits 23..16: param_id (enum prop_auto_shutter_params / prop_tpd_params)
+ *   - bits 15..0 : uint16_t value (khi SET)
+ * Kết quả trả về (payload_bytes = 0): index_temp = param_id, index_image = value.
+ */
+#define THERMAL_PARAM_WRITE_BIT (1U << 31)
+
+/* Mã lệnh phụ (bits 31..24 của param_ptr) cho THERMAL_CAL_CMD:
+ *   - bits 31..24: sub_op
+ *   - bits 23..16: arg1 (uint8_t)
+ *   - bits 15..0 : arg0 (uint16_t)
+ * Kết quả trả về (payload_bytes = 0): index_temp = sub_op, index_image = result_val.
+ */
+#define THERMAL_CAL_SHUTTER_MANUAL  0x01U /* arg0: 0=OPEN, 1=CLOSE */
+#define THERMAL_CAL_SHUTTER_STA_GET 0x02U /* trả về (shutter_en << 8) | shutter_sta */
+#define THERMAL_CAL_SHUTTER_STA_SET 0x03U /* arg0: 0=SHUTTER_CTL_DIS, 1=SHUTTER_CTL_EN */
+#define THERMAL_CAL_RMCOVER_SWITCH  0x04U /* arg0: 0=RMCOVER_DIS, 1=RMCOVER_EN */
+#define THERMAL_CAL_RMCOVER_CALC    0x05U /* arg0: zoom_scale (1/2/4) */
+#define THERMAL_CAL_TPD_RECAL_1PT   0x06U /* arg0: temp_K (Kelvin nguyên) */
+#define THERMAL_CAL_TPD_RECAL_2PT   0x07U /* arg1: 0=P1 thấp, 1=P2 cao; arg0: temp_K */
+#define THERMAL_CAL_DPC_AUTO        0x08U /* arg0: wait_time_sec */
+#define THERMAL_CAL_DPC_ADD         0x09U /* arg1: y (0..191), arg0: x (0..255) */
+#define THERMAL_CAL_DPC_REMOVE      0x0AU /* arg1: y (0..191), arg0: x (0..255) */
+#define THERMAL_CAL_CONFIG_SAVE     0x0BU /* arg0: prop_spi_cfg_module (0x00/0x05/0x0C) */
+#define THERMAL_CAL_RESTORE_DEFAULT 0x0CU /* arg0: prop_default_cfg (0..5) */
+#define THERMAL_CAL_CUR_VTEMP_GET   0x0DU /* trả về uint16_t vtemp */
+#define THERMAL_CAL_TPD_POINT_GET   0x0EU /* arg1: y (0..191), arg0: x (0..255); trả về raw 1/16 K */
 
 /* Các cờ xác nhận quyền sở hữu phần cứng gửi kèm trong param_ptr của lệnh THERMAL_START */
 #define THERMAL_GPIO_OWNED (1U << 16) /* Xác nhận Linux đã nhường quyền điều khiển chân GPIOA15/GPIOA27 */

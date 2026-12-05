@@ -78,18 +78,31 @@ extern "C" {
 #endif
 
 /*
- * Tần số xung nhịp SPI0 mặc định cho luồng VoSPI đơn (187.5 MHz / 8 = 23.4375 MHz)
- * và tốc độ cao cho luồng kép Image + Temp (187.5 MHz / 4 = 46.875 MHz).
+ * [CHỈNH TỐC ĐỘ TRUYỀN SPI0 — VOSPI]
+ * Xung nguồn clk_spi trên SG2002 là 187.5 MHz, bộ chia phần cứng BAUDR chỉ nhận số chẵn (2..65534).
+ * Để tăng FPS / giảm độ trễ truyền khung hình, tăng dần 2 macro SCK dưới đây theo các nấc chuẩn:
+ *   - 11718750U (11.72 MHz, BAUDR=16, ~67.1 ms/frame) : Mặc định an toàn cho dây nhảy dài
+ *   - 15625000U (15.63 MHz, BAUDR=12, ~50.3 ms/frame) : Nấc thử 1 (tăng ~25% tốc độ SPI)
+ *   - 18750000U (18.75 MHz, BAUDR=10, ~41.9 ms/frame) : Nấc thử 2 (cân bằng cho dây nối tay)
+ *   - 23437500U (23.44 MHz, BAUDR=8,  ~33.6 ms/frame) : Nấc thử 3 (gấp đôi mặc định; nên bật DMA --dma-reserved và thử RX_DLY=2)
+ *   - 31250000U (31.25 MHz, BAUDR=6,  ~25.2 ms/frame) : Yêu cầu dây ngắn/cáp FPC + DMA
+ *   - 46875000U (46.88 MHz, BAUDR=4,  ~16.8 ms/frame) : Trần phần cứng (HAL_SPI_MAX_SCK_HZ), chỉ dùng trên PCB/FPC chuẩn
+ * Lưu ý: Sau khi sửa cần build lại cvirtos.bin (và đóng fip.bin).
  */
 #ifndef THERMAL_SPI_DEFAULT_SCK_HZ
-#define THERMAL_SPI_DEFAULT_SCK_HZ          11718750U
+#define THERMAL_SPI_DEFAULT_SCK_HZ          18750000U
 #endif
 
 #ifndef THERMAL_SPI_DUAL_SCK_HZ
-#define THERMAL_SPI_DUAL_SCK_HZ             11718750U
+#define THERMAL_SPI_DUAL_SCK_HZ             18750000U
 #endif
 
-/* Độ trễ lấy mẫu đường MISO (rx_sample_dly) tính theo chu kỳ ssi_clk (0..8) */
+/*
+ * [TINH CHỈNH ĐỘ TRỄ LẤY MẪU MISO (0..8 chu kỳ ssi_clk)]
+ * Khi tăng SCK lên >= 18.75 MHz, nếu thấy sọc ảnh, lệch bit, nhảy nhiệt độ bất thường hoặc lỗi status=-2/-4:
+ *   1. Thử tăng dần giá trị này lên 2U hoặc 3U để lùi điểm lấy mẫu MISO cho khớp trễ dây.
+ *   2. Nếu vẫn lỗi/nhiễu thì hạ SCK xuống 1 nấc thấp hơn.
+ */
 #ifndef THERMAL_SPI_DEFAULT_RX_DLY
 #define THERMAL_SPI_DEFAULT_RX_DLY          1U
 #endif

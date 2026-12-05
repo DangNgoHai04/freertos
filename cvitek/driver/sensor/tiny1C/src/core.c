@@ -219,6 +219,32 @@ ir_error_t trigger_shutter(void)
     return ret;
 }
 
+ir_error_t core_shutter_manual_switch(enum shutter_manual_types manual_type)
+{
+    return shutter_manual_switch(manual_type);
+}
+
+ir_error_t core_shutter_sta_get(uint8_t *shutter_en_sta, uint8_t *shutter_sta)
+{
+    if ((shutter_en_sta == NULL) || (shutter_sta == NULL)) {
+        return IR_ERROR_PARAM;
+    }
+    return shutter_sta_get(shutter_en_sta, shutter_sta);
+}
+
+ir_error_t core_shutter_sta_set(enum shutter_sta_types sta_type)
+{
+    return shutter_sta_set(sta_type);
+}
+
+ir_error_t core_cur_vtemp_get(uint16_t *cur_vtemp)
+{
+    if (cur_vtemp == NULL) {
+        return IR_ERROR_PARAM;
+    }
+    return cur_vtemp_get(cur_vtemp);
+}
+
 ir_error_t core_set_auto_shutter_param(enum prop_auto_shutter_params param, uint16_t value)
 {
     return set_prop_auto_shutter_params(param, value);
@@ -280,18 +306,27 @@ ir_error_t query_point_temp(uint16_t x, uint16_t y, float *temp_celsius)
         return IR_ERROR_PARAM;
     }
 
-    IrPoint_t pt = {
-        .x = to_asic_coord_x(x),
-        .y = to_asic_coord_y(y)
-    };
     uint16_t raw_temp = 0U;
-    ir_error_t ret = tpd_get_point_temp_info(pt, &raw_temp);
+    ir_error_t ret = core_query_point_temp_raw(x, y, &raw_temp);
     if (ret != IR_SUCCESS) {
         return ret;
     }
 
     *temp_celsius = tpd_raw_to_celsius(raw_temp);
     return IR_SUCCESS;
+}
+
+ir_error_t core_query_point_temp_raw(uint16_t x, uint16_t y, uint16_t *raw_tpd_16k)
+{
+    if ((raw_tpd_16k == NULL) || (x >= IMG_W) || (y >= IMG_H)) {
+        return IR_ERROR_PARAM;
+    }
+
+    IrPoint_t pt = {
+        .x = to_asic_coord_x(x),
+        .y = to_asic_coord_y(y)
+    };
+    return tpd_get_point_temp_info(pt, raw_tpd_16k);
 }
 
 ir_error_t query_line_temp(uint16_t x0, uint16_t y0, uint16_t x1, uint16_t y1, region_temp_t *out_info)

@@ -24,7 +24,7 @@ elseif (RUN_TYPE STREQUAL "FULL_DEMO")
 elseif (RUN_TYPE STREQUAL "POSIX_DEMO")
     add_subdirectory(demo/POSIX_Demo)
 elseif (RUN_TYPE STREQUAL "CVIRTOS")
-    option(THERMAL_TINY1C "Build Tiny1C camera service" OFF)
+    option(THERMAL_TINY1C "Build Tiny1C camera service" ON) # Option to build Tiny1C camera service
     if(THERMAL_TINY1C)
         if(NOT CHIP STREQUAL "cv181x" OR CONFIG_FAST_IMAGE_TYPE STRGREATER "0")
             message(FATAL_ERROR "Tiny1C requires cv181x without FAST_IMAGE camera task")

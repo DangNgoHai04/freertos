@@ -154,6 +154,116 @@ void thermal_service_task(void *unused)
                     reply.header.index_temp = ack_count;
                 }
             }
+        } else if (req.cmd_id == THERMAL_SHUTTER_PROP) {
+            /* Lệnh THERMAL_SHUTTER_PROP (0x45): Đọc/Ghi cấu hình màn trập tự động & chống rơi */
+            if (!initialized) {
+                status = IR_NOT_GET_DEVICE_INFO;
+            } else {
+                bool is_write = (req.param_ptr & THERMAL_PARAM_WRITE_BIT) != 0U;
+                uint32_t param_id = (req.param_ptr >> 16U) & 0xFFU;
+                uint16_t val = (uint16_t)(req.param_ptr & 0xFFFFU);
+                if (is_write) {
+                    status = core_set_auto_shutter_param((enum prop_auto_shutter_params)param_id, val);
+                } else {
+                    val = 0U;
+                    status = core_get_auto_shutter_param((enum prop_auto_shutter_params)param_id, &val);
+                }
+                reply.header.index_temp = param_id;
+                reply.header.index_image = val;
+            }
+        } else if (req.cmd_id == THERMAL_TPD_PROP) {
+            /* Lệnh THERMAL_TPD_PROP (0x46): Đọc/Ghi tham số môi trường & Gain (EMS/TAU/TA/TU/GAIN) */
+            if (!initialized) {
+                status = IR_NOT_GET_DEVICE_INFO;
+            } else {
+                bool is_write = (req.param_ptr & THERMAL_PARAM_WRITE_BIT) != 0U;
+                uint32_t param_id = (req.param_ptr >> 16U) & 0xFFU;
+                uint16_t val = (uint16_t)(req.param_ptr & 0xFFFFU);
+                if (is_write) {
+                    status = core_set_tpd_param((enum prop_tpd_params)param_id, val);
+                } else {
+                    val = 0U;
+                    status = core_get_tpd_param((enum prop_tpd_params)param_id, &val);
+                }
+                reply.header.index_temp = param_id;
+                reply.header.index_image = val;
+            }
+        } else if (req.cmd_id == THERMAL_CAL_CMD) {
+            /* Lệnh THERMAL_CAL_CMD (0x47): Màn trập thủ công, RMCOVER, TPD 1/2 điểm, DPC, Flash */
+            if (!initialized) {
+                status = IR_NOT_GET_DEVICE_INFO;
+            } else {
+                uint32_t sub_op = (req.param_ptr >> 24U) & 0xFFU;
+                uint8_t arg1 = (uint8_t)((req.param_ptr >> 16U) & 0xFFU);
+                uint16_t arg0 = (uint16_t)(req.param_ptr & 0xFFFFU);
+                reply.header.index_temp = sub_op;
+                switch (sub_op) {
+                case THERMAL_CAL_SHUTTER_MANUAL:
+                    status = (arg0 <= (uint16_t)SHUTTER_CLOSE)
+                                 ? core_shutter_manual_switch((enum shutter_manual_types)arg0)
+                                 : IR_ERROR_PARAM;
+                    break;
+                case THERMAL_CAL_SHUTTER_STA_GET: {
+                    uint8_t en = 0U, sta = 0U;
+                    status = core_shutter_sta_get(&en, &sta);
+                    reply.header.index_image = ((uint32_t)en << 8U) | (uint32_t)sta;
+                    break;
+                }
+                case THERMAL_CAL_SHUTTER_STA_SET:
+                    status = (arg0 <= (uint16_t)SHUTTER_CTL_EN)
+                                 ? core_shutter_sta_set((enum shutter_sta_types)arg0)
+                                 : IR_ERROR_PARAM;
+                    break;
+                case THERMAL_CAL_RMCOVER_SWITCH:
+                    status = core_rmcover_enable(arg0 != 0U);
+                    break;
+                case THERMAL_CAL_RMCOVER_CALC:
+                    status = streaming ? core_rmcover_auto_calc((uint8_t)arg0) : IR_START_STREAMING_FAIL;
+                    break;
+                case THERMAL_CAL_TPD_RECAL_1PT:
+                    status = streaming ? core_recal_1point_kelvin(arg0) : IR_START_STREAMING_FAIL;
+                    break;
+                case THERMAL_CAL_TPD_RECAL_2PT:
+                    status = streaming
+                                 ? core_recal_2point_kelvin((enum tpd_ktbt_recal_point_idx)arg1, arg0)
+                                 : IR_START_STREAMING_FAIL;
+                    break;
+                case THERMAL_CAL_DPC_AUTO:
+                    status = streaming ? core_dpc_auto_calibrate(arg0) : IR_START_STREAMING_FAIL;
+                    break;
+                case THERMAL_CAL_DPC_ADD:
+                    status = core_dpc_add_point(arg0, (uint16_t)arg1);
+                    break;
+                case THERMAL_CAL_DPC_REMOVE:
+                    status = core_dpc_remove_point(arg0, (uint16_t)arg1);
+                    break;
+                case THERMAL_CAL_CONFIG_SAVE:
+                    status = core_save_config((enum prop_spi_cfg_module)arg0);
+                    break;
+                case THERMAL_CAL_RESTORE_DEFAULT:
+                    status = core_restore_default_cfg((enum prop_default_cfg)arg0);
+                    if (arg0 == (uint16_t)DEF_CFG_ALL) {
+                        streaming = false;
+                    }
+                    break;
+                case THERMAL_CAL_CUR_VTEMP_GET: {
+                    uint16_t vt = 0U;
+                    status = core_cur_vtemp_get(&vt);
+                    reply.header.index_image = vt;
+                    break;
+                }
+                case THERMAL_CAL_TPD_POINT_GET: {
+                    uint16_t raw16k = 0U;
+                    status = streaming ? core_query_point_temp_raw(arg0, (uint16_t)arg1, &raw16k)
+                                       : IR_START_STREAMING_FAIL;
+                    reply.header.index_image = raw16k;
+                    break;
+                }
+                default:
+                    status = IR_UNSUPPORTED_CMD;
+                    break;
+                }
+            }
         }
 
         reply.header.status = status;

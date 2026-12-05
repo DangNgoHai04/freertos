@@ -116,7 +116,6 @@ uint32_t hal_spi_platform_get_ref_clock_hz(void)
     if (div_factor == 0U) {
         return 0U;
     }
-
     return (uint32_t)(SG2002_FPLL_HZ / (unsigned long)div_factor);
 }
 
